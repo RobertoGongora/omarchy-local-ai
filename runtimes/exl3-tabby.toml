@@ -5,15 +5,15 @@
 # serve moves the key from TABBY_API_KEY into api_tokens.yml on /tmp beside an admin key nobody is given, so the
 # routes that load, unload or download models stay shut, and lists the recipe id in /v1/models; /health answers only
 # once the model has loaded, because TabbyAPI loads it before it listens. Fetching images by URL and the web UI are off.
-image = "localhost/exl3-tabby@sha256:d58f204d1d2176f0ab93647b2111241439e57f2600af6f9b10689dc30c0a579a"
+image = "localhost/exl3-tabby@sha256:a57478e6fc3d8c56a122a9b43d7bad50783768aea4e55aee86cce7938c23f154"
 tier = "third-party"
-review = "reviews/exl3-tabby-d58f204d1d21.toml"
+review = "reviews/exl3-tabby-a57478e6fc3d.toml"
 port = 5000
 command = ["serve", "--host", "0.0.0.0", "--port", "5000"]
 health = { probe = ["curl", "-fsS", "--max-time", "4", "-o", "/dev/null", "http://127.0.0.1:5000/health"] }
 # exllamav3 hands work to the CPU's share of the experts through a 67 MiB segment in /dev/shm.
 run = { devices = ["cdi-nvidia"], tmpfs = "/tmp", shm_size_gib = 1 }
-# Upstream's wheel, with kernels for compute 7.5 to 10.0 and 12.0.
+# Upstream's wheel carries kernels for compute 7.5, 8.0, 8.6, 8.9, 9.0, 10.0 and 12.0, with 12.0's PTX for what comes after.
 gpus = ["nvidia-discrete"]
 compute_caps = ["8.6", "8.9", "12.0+"]
 # The key and the routes it guards, where it listens and who may call it, which model and drafter it loads and from
