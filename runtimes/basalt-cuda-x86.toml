@@ -1,13 +1,13 @@
-# Basalt (jesdga95/basalt main at 6f472f6, past v0.6.2, no patches), a local inference engine for NVIDIA Blackwell,
-# built by Omacom from images/basalt-cuda-x86 with CUDA 13.4.3 for x86_64 discrete cards (compute 12.0) and only the
-# Qwen4 and Inkling 2 model families. It runs the routed experts on Blackwell's FP4 tensor cores and drafts with each
-# pack's block drafter, and keeps experts that do not fit the card in RAM, computed by the CPU.
-# basalt-serve hands it the key from BASALT_API_KEY as a file on /tmp; the key covers every route but /health, and
-# basalt-ready is healthy only once the model has loaded. The engine fetches nothing: it reads the pack it is given.
-# The driver's libcuda arrives through CDI; the image carries only cudart and cuBLAS.
-image = "localhost/basalt-cuda-x86@sha256:b8466aedb1fb5429fbe12731ef182f7c3547844215661c0d2c98ef9db70b679f"
+# Basalt (jesdga95/basalt main at 6f472f6, past v0.6.2, with upstream's later 828b2434 as a patch), a local inference
+# engine for NVIDIA Blackwell, built by Omacom from images/basalt-cuda-x86 with CUDA 13.4.3 for x86_64 discrete cards
+# (compute 12.0) and only the Qwen4 and Inkling 2 model families. It runs the routed experts on Blackwell's FP4 tensor
+# cores and drafts with each pack's block drafter, and keeps experts that do not fit the card in RAM, computed by the
+# CPU. basalt-serve hands it the key from BASALT_API_KEY as a file on /tmp; the key covers every route but /health, and
+# basalt-ready is healthy only once the model has loaded. The engine fetches nothing: it reads the pack it is given. The
+# driver's libcuda arrives through CDI; the image carries only cudart and cuBLAS.
+image = "ghcr.io/omacom/omarchy-local-ai/basalt-cuda-x86@sha256:d9f7d989e059b44e6855a0f98622ea0a0eeba0b829381a8856688ab690beab37"
 tier = "third-party"
-review = "reviews/basalt-cuda-x86-b8466aedb1fb.toml"
+review = "reviews/basalt-cuda-x86-d9f7d989e059.toml"
 port = 8080
 command = ["basalt-serve", "--host", "0.0.0.0", "--port", "8080"]
 health = { probe = ["basalt-ready"] }

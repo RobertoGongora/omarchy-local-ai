@@ -101,16 +101,16 @@ STANDARD_INPUTS = ("model", "draft", "text_encoder", "vae", "audio_vae", "lora",
 # the same name: the model, and a draft for speculative decoding (text) or the text encoder and
 # VAE a diffusion model needs beside it (image).
 ROLES = ("model", "draft", "text_encoder", "vae", "audio_vae", "lora")
-# What a recipe serves: text (chat completions, for the agents), images, video or music. Agents,
-# overlays, the default model and tailnet sharing only ever see text models.
-KINDS = ("text", "image", "video", "music")
+# What a recipe serves: text (chat completions, for the agents), images, video, music or voice.
+# Agents, overlays, the default model and tailnet sharing only ever see text models.
+KINDS = ("text", "image", "video", "music", "voice")
 # Where best.toml lists each kind's recommendations, in order of preference: the agents' text
-# models, and the models that make pictures, clips and music beside them.
-BEST_FIELDS = {"text": "recipes", "image": "images", "video": "videos", "music": "music"}
+# models, and the models that make pictures, clips, music and speech beside them.
+BEST_FIELDS = {"text": "recipes", "image": "images", "video": "videos", "music": "music", "voice": "voice"}
 # How the engine checks a server it just started answers only with the key: an OpenAI-compatible
 # /v1/models that lists the recipe id, stable-diffusion.cpp's model status reporting ready, or
-# acestep.cpp's / sa3-server's list of the models it found.
-APIS = ("openai", "sdcpp", "acestep", "sa3")
+# acestep.cpp's / sa3-server's / voice-server's list of the models it found.
+APIS = ("openai", "sdcpp", "acestep", "sa3", "voice")
 GFX_FAMILIES = {"gfx1151": "amd-strix-halo", "gfx1150": "amd-strix-point"}
 # Linux UAPI constants from <drm/amdgpu_drm.h> for DRM_IOCTL_AMDGPU_INFO / AMDGPU_INFO_DEV_INFO.
 # DRM_IOCTL_AMDGPU_INFO = _IOW('d', 0x45, struct drm_amdgpu_info [32 bytes]) per asm-generic/ioctl.h
@@ -1751,21 +1751,27 @@ def match_class(best, profile, gpu, field="recipes"):
 
 def resolve_best(catalog, profile, gpu=None, ctx=None, field="recipes"):
   """The first fitting recipe of the class of `gpu`, or, with none named, of this machine's
-  GPUs from the strongest down: a pair's class first, then discrete GPUs, then integrated ones.
+  GPUs from the strongest down (a pair's class first, then discrete GPUs, then integrated ones),
+  falling back to the CPU class when best.toml recommends one for `field`.
   `field` is the class's list to choose from: its text recipes, or another kind's list (BEST_FIELDS)."""
   if gpu is not None:
     return _resolve_class(catalog, profile, gpu, ctx, field)
-  gpus = sorted(profile["gpus"], key=gpu_rank, reverse=True)
-  if not gpus:
+  candidates = sorted(profile["gpus"], key=gpu_rank, reverse=True)
+  cpu = cpu_device(profile)
+  if match_class(catalog.best, profile, cpu, field) is not None:
+    candidates.append(cpu)
+  if not candidates:
     raise LocalError("No supported GPU found on this machine")
   failures = []
-  for candidate in gpus:
+  for candidate in candidates:
     try:
       return _resolve_class(catalog, profile, candidate, ctx, field)
     except LocalError as error:
       failures.append((candidate, error))
-  # The most telling failure: the first GPU that has a recommendation at all.
-  classed = [error for candidate, error in failures if match_class(catalog.best, profile, candidate)]
+  # The most telling failure: the first candidate that has a recommendation for this field (else any).
+  classed = [error for candidate, error in failures if match_class(catalog.best, profile, candidate, field)]
+  if not classed:
+    classed = [error for candidate, error in failures if match_class(catalog.best, profile, candidate)]
   raise classed[0] if classed else failures[0][1]
 
 
@@ -1808,12 +1814,11 @@ def recipe_listing(catalog, profile, running=(), experimental=False, retired=Fal
   except LocalError as error:
     gpu, gpu_error = None, str(error)
   best_ids = set()
-  if gpu:
-    for field in BEST_FIELDS.values():
-      try:
-        best_ids.add(resolve_best(catalog, profile, field=field)[0])
-      except LocalError:
-        pass
+  for field in BEST_FIELDS.values():
+    try:
+      best_ids.add(resolve_best(catalog, profile, field=field)[0])
+    except LocalError:
+      pass
   for rid in sorted(catalog.recipes):
     recipe = catalog.recipes[rid]
     if any(recipe.get(flag) and not shown[flag] for flag in HIDDEN_FLAGS) and not recipe_installed(rid):
@@ -1828,7 +1833,7 @@ def recipe_listing(catalog, profile, running=(), experimental=False, retired=Fal
     measured = load_measurement(catalog, recipe, profile, own) if variant else {}
     kind = recipe_kind(recipe)
     field = BEST_FIELDS.get(kind, "recipes")
-    cls = match_class(catalog.best, profile, own, field) if own and not runtime_is_cpu(runtime) else None
+    cls = match_class(catalog.best, profile, own, field) if own else None
     cls_list = cls.get(field, []) if cls else []
     cls_rank = len(cls_list) - cls_list.index(rid) if rid in cls_list else 0
     specific_gpu = own is not None and not runtime_is_cpu(runtime) and gpu_class(own["family"]) in runtime.get("gpus", [])
@@ -3012,13 +3017,16 @@ def stop_unit(rid):
   ending isn't taken for a crash to restart, then the container is removed as ExecStop would, at
   once: a server mid-load doesn't heed SIGTERM, and a half-loaded model has nothing to save. The
   marker tells the stop hook and the start this was asked for, not a crash or a failed start, and
-  systemd's own failed state, from the killed server's exit, is cleared for the same reason."""
+  systemd's own failed state is cleared for the same reason: a server slower to exit than the stop
+  timeout is killed, and the unit would otherwise read as stopped unexpectedly."""
   stop_path = stop_requested_path(rid)
   write_atomic(stop_path, "")
   now = time.time()
   os.utime(stop_path, (now, now))
   if unit_props(rid, "ActiveState").get("ActiveState") != "activating":
-    return systemctl("stop", unit_name(rid))
+    result = systemctl("stop", unit_name(rid))
+    systemctl("reset-failed", unit_name(rid))
+    return result
   systemctl("stop", "--no-block", unit_name(rid))
   subprocess.run(["podman", "rm", "-v", "-f", "-i", "-t", "0", unit_base(rid)], capture_output=True)
   result = systemctl("stop", unit_name(rid))
@@ -3412,17 +3420,21 @@ def http_status(url, key=None, timeout=10):
 
 
 # stable-diffusion.cpp's sd-server lists itself as sd-cpp-local, never the recipe, so it is
-# checked by the state of the model it loaded instead. acestep.cpp's ace-server and sa3-server
-# load a model only when asked for a song, so each is checked by the models it found to load.
-STATUS_PATHS = {"sdcpp": "/sdcpp/v1/models/status", "acestep": "/props", "sa3": "/props"}
-ACESTEP_PARTS = ("lm", "embedding", "dit", "vae")
-SA3_PARTS = ("dit", "decoder", "text_encoder", "tokenizer")
+# checked by the state of the model it loaded instead. acestep.cpp's ace-server, sa3-server and
+# voice-server are checked by the models they discovered under /models.
+STATUS_PATHS = {"sdcpp": "/sdcpp/v1/models/status", "acestep": "/props", "sa3": "/props", "voice": "/props"}
+PROPS_PARTS = {
+  "acestep": ("lm", "embedding", "dit", "vae"),
+  "sa3": ("dit", "decoder", "text_encoder", "tokenizer"),
+  "voice": ("stt", "tts", "vad", "turn"),
+}
 
 
 def post_start_checks(rid, key, runtime=None):
   """The server just started must refuse a request without the key, accept the key and serve
   this recipe: by its OpenAI model list naming the recipe id, for sd-server by its loaded
-  model reporting ready, or for ace-server / sa3-server by its finding every model a song takes."""
+  model reporting ready, or for ace-server / sa3-server / voice-server by its finding every
+  model its kind requires."""
   api = (runtime or {}).get("api", "openai")
   sdcpp = api == "sdcpp"
   base = f"http://127.0.0.1:{port_for(rid)}{STATUS_PATHS[api]}" if api in STATUS_PATHS else f"{endpoint(rid)}/models"
@@ -3440,14 +3452,18 @@ def post_start_checks(rid, key, runtime=None):
     if state != "ready":
       raise LocalError(f"Port {port_for(rid)} reports its image model {state or 'in an unknown state'}, not ready")
     return
-  if api in ("acestep", "sa3"):
+  if api in PROPS_PARTS:
     try:
-      found = json.loads(body).get("models", {})
-    except (ValueError, AttributeError):
+      parsed = json.loads(body)
+      found = parsed.get("models") if isinstance(parsed, dict) else None
+    except ValueError:
+      found = None
+    if not isinstance(found, dict):
       found = {}
-    parts = ACESTEP_PARTS if api == "acestep" else SA3_PARTS
-    missing = [part for part in parts if not found.get(part)]
+    missing = [part for part in PROPS_PARTS[api] if not found.get(part)]
     if missing:
+      if api == "voice":
+        raise LocalError(f"Port {port_for(rid)} found no {', '.join(missing)} model for voice")
       raise LocalError(f"Port {port_for(rid)} found no {', '.join(missing)} model to make music with")
     return
   try:
@@ -4816,7 +4832,7 @@ def _lookup_recipe(catalog, target):
 def cmd_use(argv):
   parser = argparse.ArgumentParser(prog="omarchy models use")
   parser.add_argument("target", help="best, or a recipe id")
-  parser.add_argument("kind", nargs="?", choices=KINDS, help="with best: the kind of model, text, image, video or music")
+  parser.add_argument("kind", nargs="?", choices=KINDS, help="with best: the kind of model, text, image, video, music or voice")
   parser.add_argument("--ctx", type=int)
   parser.add_argument("--gpu")
   parser.add_argument("--seed", help="reuse matching files from this directory before downloading")

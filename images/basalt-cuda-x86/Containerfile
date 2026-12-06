@@ -1,8 +1,9 @@
 # Basalt, a local inference engine for NVIDIA Blackwell, built for x86_64 discrete cards (compute 12.0) as
 # runtimes/basalt-cuda-x86.toml runs it, published as ghcr.io/omacom/omarchy-local-ai/basalt-cuda-x86.
-# Built from jesdga95/basalt at a pinned commit of main with no patches: Qwen4-35B-A3B and its DFlash 2 drafter landed
-# after the last release (v0.6.2), and its pack needs main until 0.7.0. Only the Qwen4 and Inkling 2 model families
-# are compiled in.
+# Built from jesdga95/basalt at a pinned commit of main: Qwen4-35B-A3B and its DFlash 2 drafter landed after v0.6.2.
+# patches/ carries one later upstream commit, 828b2434, which stops Inkling 2 Mini decoding "!" when part of its experts
+# sit in RAM (jesdga95/basalt#1535). No release has it yet, and main at 26b8951 decodes Qwen4 15 to 20% slower on an
+# RTX 5090 Laptop. Only the Qwen4 and Inkling 2 model families are compiled in.
 # The driver's libcuda arrives through CDI; the image carries only the CUDA runtime libraries the engine links,
 # which NVIDIA's CUDA EULA lists as redistributable (Attachment A).
 
@@ -15,8 +16,8 @@ FROM ${BUILD_BASE} AS build
 RUN apt-get update \
  && apt-get install -y --no-install-recommends cmake ninja-build git ca-certificates python3 python3-venv \
  && rm -rf /var/lib/apt/lists/*
-# Basalt's version and the main commit past it, which name the published image (v0.6.2-6f472f6-<n>).
-ARG BUILD=v0.6.2-6f472f6
+# Basalt's version, the main commit past it and the patch, which name the published image (v0.6.2-6f472f6-828b243-<n>).
+ARG BUILD=v0.6.2-6f472f6-828b243
 ARG COMMIT=6f472f6f50f9b9069889c0cfc3801b6f99ff9031
 RUN git init /opt/basalt \
  && git -C /opt/basalt remote add origin https://github.com/jesdga95/basalt \
@@ -24,6 +25,8 @@ RUN git init /opt/basalt \
  && git -C /opt/basalt checkout --quiet FETCH_HEAD
 WORKDIR /opt/basalt
 COPY requirements.lock /requirements.lock
+COPY patches /patches
+RUN git -C /opt/basalt apply /patches/*.patch
 # The engine's binaries land in bin/; the server runs from serve/ and tools/ with upstream's pinned requirements,
 # installed from requirements.lock by hash, and the engine reads its expert profiles from data/. A binary takes the
 # directory above itself as the install root.

@@ -28,7 +28,9 @@ model = "Qwen4-35B-A3B-NVFP4.basalt"
 # stopping at these peaks. That tier holds RAM whatever the card: the unit peaked at 32.0 to 32.3 GiB in all three runs
 # below, so a machine needs 48 GB of RAM. The variants have the same context and RAM, so they are tried in this order,
 # largest first. Measured on a Razer Blade 18 (RTX 5090 Laptop 24 GB, desktop on the Intel iGPU): 22.6 GiB VRAM peak,
-# decoding 387 tok/s on a short prompt, 318 after a 31.7K-token prompt read at 7,934 tok/s, and 689 on a code edit.
+# decoding 380 tok/s on a short prompt, 313 after a 31.7K-token prompt read at 7,970 tok/s, and 691 on a code edit.
+# The smaller cards' figures and the RAM peaks come from a local build of the same commit without the Inkling patch,
+# which the published image matched within noise on the full card.
 [[variant]]
 ctx = 262144
 peak_ram_gib = 33
