@@ -23,12 +23,12 @@ files = ["UD-IQ4_XS/Qwen4-35B-A3B-UD-IQ4_XS-0000?-of-00002.gguf", "mmproj-BF16.g
 dest = "gguf"
 
 # RadixArk's DFlash 2 block drafter for Qwen4, in blocks of 8 tokens (7 drafted a pass), the fork's default on one
-# card. Its repository states no license, only Qwen4 as its base model (see the runtime's review). The China mirror
-# doesn't republish it.
+# card. Its repository states no license, only Qwen4 as its base model; on the maintainer's decision that it follows that
+# base model, it is recorded as Apache-2.0 (see the runtime's review).
 [[artifacts]]
 repo = "RadixArk/Qwen4-35B-A3B-Dflash2"
 revision = "cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7"
-license = "none stated"
+license = "apache-2.0"
 files = ["model.safetensors", "config.json"]
 dest = "dflash2"
 
