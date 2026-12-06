@@ -1486,6 +1486,33 @@ with patch.object(a.shutil, "disk_usage", return_value=SimpleNamespace(free=60 *
   raises("a setup that converts needs room for its downloads and the converted file at once", lambda: a.conversion_need("derived", big_recipe, derive_rt, derive_files), "Need 63.0 GiB free")
 with patch.object(a.shutil, "disk_usage", return_value=SimpleNamespace(free=70 * 2**30)), patch.object(a.subprocess, "run"):
   check("the room a conversion needs counts what is missing and the file", a.conversion_need("derived", big_recipe, derive_rt, derive_files) == 63 * 2**30)
+# A --seed file on the same filesystem is adopted as a hard link, so it takes no room; one of another size does.
+seed_dir = Path(a.data_dir(), "seed")
+Path(seed_dir, "gguf/w").mkdir(parents=True, exist_ok=True)
+with open(seed_dir / "gguf/w/model-00001-of-00002.gguf", "wb") as handle:
+  handle.truncate(30 * 2**30)
+Path(seed_dir, "dflash2").mkdir(exist_ok=True)
+(seed_dir / "dflash2/model.safetensors").write_bytes(b"not the drafter")
+with patch.object(a.shutil, "disk_usage", return_value=SimpleNamespace(free=70 * 2**30)), patch.object(a.subprocess, "run"):
+  check("a seeded file that can be hard-linked takes no room in the conversion's need",
+        a.conversion_need("derived", big_recipe, derive_rt, derive_files, str(seed_dir)) == 33 * 2**30)
+# A seed the kernel won't let this user link is copied, so it needs room like a download.
+with patch.object(a.shutil, "disk_usage", return_value=SimpleNamespace(free=70 * 2**30)), patch.object(a.subprocess, "run"), \
+     patch.object(a.os, "geteuid", return_value=os.geteuid() + 1), patch.object(a.os, "access", return_value=False):
+  check("a seeded file this user can't hard-link needs room", a.conversion_need("derived", big_recipe, derive_rt, derive_files, str(seed_dir)) == 63 * 2**30)
+shutil.rmtree(seed_dir)
+# On a first setup the data directory doesn't exist yet; a seed on its filesystem still takes no room.
+fresh_data = Path(a.data_dir()).parent / "fresh-data"
+fresh_seed = Path(a.data_dir()).parent / "fresh-seed"
+Path(fresh_seed, "gguf/w").mkdir(parents=True)
+with open(fresh_seed / "gguf/w/model-00001-of-00002.gguf", "wb") as handle:
+  handle.truncate(30 * 2**30)
+with patch.object(a, "data_dir", return_value=str(fresh_data)), patch.object(a.shutil, "disk_usage", return_value=SimpleNamespace(free=70 * 2**30)), \
+     patch.object(a.subprocess, "run"):
+  check("a first setup counts a linkable seed as taking no room", a.conversion_need("derived", big_recipe, derive_rt, derive_files, str(fresh_seed)) == 33 * 2**30)
+shutil.rmtree(fresh_data, ignore_errors=True)
+shutil.rmtree(fresh_seed)
+
 # A conversion stopped by SIGTERM, a reboot or the OOM killer leaves its partial folder; the next
 # setup counts its space as free, deleting it and stopping any container left before it measures.
 big_folder = a.derived_folder(big_recipe, derive_rt, a.fileset_id(derive_files))

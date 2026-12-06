@@ -2621,7 +2621,22 @@ def discard_conversion(rid):
       shutil.rmtree(os.path.join(folder, name), ignore_errors=True)
 
 
-def conversion_need(rid, recipe, runtime, files):
+def _seed_linkable(record, seed_dir, device):
+  """Whether --seed holds this file at its size where adopting it is a hard link that takes no room:
+  on the data directory's filesystem, and one the kernel lets this user link (fs.protected_hardlinks
+  refuses a file it neither owns nor can write). Its hash is checked when it's adopted."""
+  if not seed_dir:
+    return False
+  candidate = os.path.join(seed_dir, record["dest"])
+  try:
+    info = os.stat(candidate)
+  except OSError:
+    return False
+  return (stat.S_ISREG(info.st_mode) and info.st_size == record["size"] and info.st_dev == device
+          and (info.st_uid == os.geteuid() or os.access(candidate, os.W_OK)))
+
+
+def conversion_need(rid, recipe, runtime, files, seed_dir=None):
   """The disk a setup still converting needs before it starts: the downloads it lacks and the file
   made from them, which sit side by side once it is done. Refuses a disk without that room, so a
   setup never fetches 33 GiB only to fail converting them; 0 when nothing is left to convert."""
@@ -2629,8 +2644,10 @@ def conversion_need(rid, recipe, runtime, files):
     return 0
   discard_conversion(rid)
   shutil.rmtree(os.path.join(data_dir(), "models", rid, derived_folder(recipe, runtime, fileset_id(files))), ignore_errors=True)
-  need = sum(record["size"] for record in files if not os.path.isfile(blob_path(record))) + recipe["derive"]["size"]
   ensure_dir(data_dir())
+  device = os.stat(data_dir()).st_dev
+  need = sum(record["size"] for record in files
+             if not os.path.isfile(blob_path(record)) and not _seed_linkable(record, seed_dir, device)) + recipe["derive"]["size"]
   free = shutil.disk_usage(data_dir()).free
   if need + 2 * 2**30 > free:
     raise LocalError(f"Need {gib(need):.1f} GiB free for the downloads and the file converted from them, {gib(free):.1f} GiB available in {data_dir()}",
@@ -4939,7 +4956,7 @@ def _use_setup(rid, variant, args, catalog, profile, gpu, fresh, measured_load=N
   progress = Progress(rid=rid)
   image_plan = None
   has_missing = any(not os.path.isfile(blob_path(record)) for record in files)
-  if conversion_need(rid, recipe, runtime, files):
+  if conversion_need(rid, recipe, runtime, files, args.seed):
     progress.expect_derive(recipe["derive"]["size"])
   if has_missing:
     image_plan = expected_image_layers(runtime["image"])
