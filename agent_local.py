@@ -6218,6 +6218,9 @@ def shared_listing(record, catalog, profile, dns):
       "ctx": model["ctx"],
       "max_tokens": max_output_tokens(manifest) if manifest else DEFAULT_MAX_OUTPUT_TOKENS,
       "input": model_inputs(manifest) if manifest else ["text"],
+      # The efforts its chat template takes, as set up rather than as the catalog now says, so a
+      # paired pi never sends one the running server refuses.
+      **({"reasoning_efforts": efforts} if (efforts := (manifest.get("recipe") or recipe).get("reasoning_efforts")) else {}),
       "unit": model["unit"],
       "error": model["error"],
       "fits": model["fits"],
@@ -6879,6 +6882,7 @@ def clean_listing(listing, dns):
     inputs = [value for value in model.get("input") or ["text"] if value in INPUTS] if isinstance(model.get("input"), list) else ["text"]
     ctx = _number(model.get("ctx"))
     tokens = _number(model.get("max_tokens"))
+    efforts = list(dict.fromkeys(value for value in model.get("reasoning_efforts") if value in REASONING_EFFORTS)) if isinstance(model.get("reasoning_efforts"), list) else []
     models.append({
       "recipe": model["recipe"],
       "name": _clean(model.get("name") or model["recipe"]),
@@ -6891,6 +6895,7 @@ def clean_listing(listing, dns):
       "ctx": int(ctx) if ctx and ctx > 0 else 0,
       "max_tokens": int(min(tokens, ctx or tokens)) if tokens and tokens > 0 else DEFAULT_MAX_OUTPUT_TOKENS,
       "input": inputs or ["text"],
+      **({"reasoning_efforts": efforts} if efforts else {}),
       "unit": model.get("unit") if model.get("unit") in REMOTE_UNITS else "inactive",
       "error": _clean(model.get("error"), 300),
       "fits": model.get("fits") is not False,
@@ -7320,6 +7325,7 @@ def remote_target(model):
     # A host that doesn't publish its cap yet gets the old default.
     "max_tokens": model.get("max_tokens") or DEFAULT_MAX_OUTPUT_TOKENS,
     "input": model["input"],
+    "reasoning_efforts": model.get("reasoning_efforts"),
     "file": f"{model['host']}--{model['recipe']}",
   }
 

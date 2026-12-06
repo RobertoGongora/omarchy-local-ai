@@ -2490,6 +2490,20 @@
         "size": 989975616
       }
     ],
+    "jesdga/Inkling-2-Mini-Basalt@9a5ef396a53796613dac88d671324d4d987e349c": [
+      {
+        "path": "Inkling-2-Mini-NVFP4-MX8.basalt",
+        "sha256": "28ec70723feaa037942a02f55b9d5e898276f3e62a3b1fa083745f932a041b99",
+        "size": 19606374189
+      }
+    ],
+    "jesdga/Qwen4-35B-A3B-Basalt@03fa7457eda12655d96f8aa13cfe3b5852ff6f0c": [
+      {
+        "path": "Qwen4-35B-A3B-NVFP4.basalt",
+        "sha256": "40f7b2c0449eef1bc0d4002776a88d307df57a3ed9e11b0bddf198e9a153dee9",
+        "size": 46176601478
+      }
+    ],
     "leejet/FLUX.2-klein-4B-GGUF@3b1f5a9dc3abb32238b053aeb3d823c30afdacbd": [
       {
         "path": "flux-2-klein-4b-Q8_0.gguf",

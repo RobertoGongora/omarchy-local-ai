@@ -1622,6 +1622,16 @@ with patch.object(a, "known_models", return_value=["alpha", "beta"]), patch.obje
         and a.pi_model({"model": "m", "name": "M", "base_url": "u", "input": ["text"], "ctx": 1, "max_tokens": 1, "reasoning_efforts": ["low", "high", "xhigh"]})["thinkingLevelMap"]
             == {"minimal": "low", "low": "low", "medium": "high", "high": "high", "xhigh": "xhigh"}
         and a.pi_thinking_levels(["medium"]) == {"minimal": "medium", "low": "medium", "medium": "medium", "high": "medium"})
+  # A paired host's model refuses the same efforts there, so its listing carries them to this pi; an
+  # unknown or repeated effort from the wire is dropped, and a listing without any leaves pi's defaults.
+  heard = a.clean_listing({"schema": a.NETWORK_SCHEMA, "models": [
+    {"recipe": "qwen", "name": "Q", "input": ["text"], "ctx": 8, "reasoning_efforts": ["low", "high", "bogus", "high", "xhigh"]},
+    {"recipe": "plain", "name": "P", "input": ["text"], "ctx": 8, "reasoning_efforts": "high"}]}, "peer.tail.ts.net")["models"]
+  over_wire = {m["recipe"]: a.remote_target(dict(m, host="peer", endpoint="https://peer/v1")) for m in heard}
+  check("a paired model's listed efforts reach pi's thinking levels, cleaned",
+        [m.get("reasoning_efforts") for m in heard] == [["low", "high", "xhigh"], None]
+        and a.pi_model(over_wire["qwen"])["thinkingLevelMap"]["medium"] == "high"
+        and "thinkingLevelMap" not in a.pi_model(over_wire["plain"]), repr(heard))
   with patch.object(a, "resolve_model", return_value=pi_set_up["beta"]):
     path, overlay_name, overlay_model = a.pi_overlay("beta")
   name, provider = pi_registered(path)
@@ -2790,6 +2800,15 @@ os.unlink(os.path.join(a.state_dir(), "last"))
 with patch.object(a, "shared_recipes", return_value=["picture"]):
   listed = a.shared_listing({"models": {"picture": dict(picture_row, edit=True)}, "ram_total_gib": 64}, img_catalog, profile, "me.tail.ts.net")["models"]
   check("a shared image model is listed with its kind and whether it edits", [(m["recipe"], m["kind"], m["edit"]) for m in listed] == [("picture", "image", True)], repr(listed))
+  check("and lists no reasoning efforts, having none", "reasoning_efforts" not in listed[0], repr(listed))
+with patch.object(a, "shared_recipes", return_value=["thinker"]):
+  efforts_catalog = SimpleNamespace(recipes={"thinker": {"name": "T", "runtime": "none", "reasoning_efforts": ["low", "high"]}}, runtimes={})
+  thinker = a.shared_listing({"models": {"thinker": dict(picture_row, kind="text")}, "ram_total_gib": 64}, efforts_catalog, profile, "me.tail.ts.net")["models"]
+  check("a shared text model lists the efforts its recipe takes", [m.get("reasoning_efforts") for m in thinker] == [["low", "high"]], repr(thinker))
+  with patch.object(a, "load_model", return_value={"recipe": {"name": "T", "runtime": "none", "reasoning_efforts": ["high"]}, "variant": {"ctx": 8, "args": []}, "runtime": {}}):
+    thinker = a.shared_listing({"models": {"thinker": dict(picture_row, kind="text")}, "ram_total_gib": 64}, efforts_catalog, profile, "me.tail.ts.net")["models"]
+  check("and the ones it was set up with, when a newer catalog says otherwise", [m.get("reasoning_efforts") for m in thinker] == [["high"]], repr(thinker))
+with patch.object(a, "shared_recipes", return_value=["picture"]):
   handlers.clear()
   with patch.object(a, "tailscale", side_effect=fake_tailscale), patch.object(a, "tailscale_status", return_value=ts_status), patch.object(a, "systemctl", return_value=SimpleNamespace(returncode=0, stderr="")):
     a.publish_shares({"models": {"picture": picture_row}, "ram_total_gib": 64}, img_catalog, profile, force=True)
