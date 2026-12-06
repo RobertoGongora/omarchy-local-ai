@@ -1253,6 +1253,9 @@ def validate_derive_recipe(where, derive, runtime, runtime_id, artifacts):
   if unknown:
     errors.append(f"{at}: unknown {', '.join(unknown)}")
   allowed = (runtime or {}).get("derive") or {}
+  if not isinstance(allowed, dict):
+    # The runtime's own check reports the bad type; this one only needs a table to read.
+    allowed = {}
   conversion = allowed.get(derive.get("convert")) if isinstance(derive.get("convert"), str) else None
   if not isinstance(conversion, dict):
     errors.append(f"{at}.convert: must name one of runtime '{runtime_id}''s conversions ({', '.join(sorted(allowed)) or 'it has none'})")

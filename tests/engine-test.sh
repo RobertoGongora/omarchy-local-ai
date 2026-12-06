@@ -1334,6 +1334,13 @@ for name, mutate, fragment in (
   mutate(changed)
   check(f"a recipe's derive rejects {name}", any(fragment in e for e in a.validate_recipe("model", changed, {"server": derive_rt})), repr(a.validate_recipe("model", changed, {"server": derive_rt})))
 
+bad_runtime = dict(derive_rt, derive=["pack"])
+try:
+  bad = a.validate_recipe("model", derive_recipe, {"server": bad_runtime})
+  check("a runtime whose derive isn't a table fails its recipes' check without crashing it", any("derive.convert" in e for e in bad), repr(bad))
+except Exception as error:
+  check("a runtime whose derive isn't a table fails its recipes' check without crashing it", False, repr(error))
+
 derive_set = "f" * 16
 Path(a.fileset_dir("derived", derive_set)).mkdir(parents=True, exist_ok=True)
 folder = a.derived_folder(derive_recipe, derive_rt, derive_set)
