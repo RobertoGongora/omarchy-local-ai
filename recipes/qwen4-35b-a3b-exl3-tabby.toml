@@ -1,0 +1,43 @@
+name = "Qwen4 35B-A3B"
+runtime = "exl3-tabby"
+vendor = "qwen"
+architecture = "moe"
+# Screenshots and photos through the checkpoint's vision tower.
+input = ["text", "image"]
+# Qwen's chat template takes xhigh, high and low (and off).
+reasoning_efforts = ["low", "high", "xhigh"]
+
+[[hardware]]
+gpu = "nvidia-rtx4090"
+measured = "measurements/qwen4-35b-a3b-exl3-tabby-rtx4090.toml"
+
+# turboderp's own EXL3 quantization of Qwen's BF16 checkpoint, made by exllamav3's quantizer and so read by any
+# exllamav3 that knows Qwen4: 2.17 bits a weight on average, the head at 3, and the n-gram table at 8, which stays on
+# disk and is read a few rows a token. The repository's Python files are left out: neither exllamav3 nor TabbyAPI runs
+# a model's own code.
+[[artifacts]]
+repo = "turboderp/Qwen4-35B-A3B-exl3"
+revision = "c52321e74440d691334aa09a916e19e027138423"
+license = "apache-2.0"
+files = ["*.safetensors", "*.json", "*.jinja"]
+dest = "model"
+model = "."
+
+# For 12 GB cards. The routed experts that do not fit, 96 of each layer's 256, stay in RAM and the CPU computes them,
+# the vision tower waits in RAM until a picture arrives, the token embeddings are read from disk, and the K/V cache is
+# 4-bit. Measured on an RTX 4090 desktop (Ryzen 9 7950X) with 11.7 GiB held by another process, leaving 11.2 GiB free
+# beside the desktop that card also drives: 10.7 GiB VRAM peak and 13 GiB of RAM in use, decoding 141 tok/s on a short
+# prompt, 143 after a 31.7K-token prompt read at 2,064 tok/s, and 142 on a code edit; a 209K-token prompt read at 2,050
+# tok/s and still decoded at 128. Short prompts are slow to start, 2.5 s to the first token. The MTP drafter does not
+# fit beside it. A real 12 GB card has less bandwidth than this one, so it decodes slower.
+[[variant]]
+ctx = 262144
+peak_ram_gib = 14
+peak_gpu_gib = 11
+
+# Qwen's recommended thinking-mode defaults, from the checkpoint's generation_config.json; Qwen4's tool-call format; and
+# the placement above, with prompts read 512 tokens a chunk to keep the working buffers small.
+[server]
+args = ["--use-generation-config", "true", "--tool-format", "qwen3_coder", "--vision", "true", "--vision-offload", "true",
+        "--embed-stream-from-disk", "true", "--cache-mode", "4,4", "--cpu-moe-split-experts", "96", "--chunk-size", "512",
+        "--draft-mode", "disabled"]
