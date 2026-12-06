@@ -6,9 +6,9 @@
 # basalt-serve hands it the key from BASALT_API_KEY as a file on /tmp; the key covers every route but /health, the
 # static pages and the monitor page, and basalt-ready is healthy only once the model has loaded. The engine fetches
 # nothing: it reads the pack it is given, which a recipe converts with [derive.qwen4-gguf] below. The driver's libcuda arrives through CDI; the image carries only cudart and cuBLAS.
-image = "localhost/basalt-ada-cuda-x86@sha256:32fe3680efb1a1bd2ce25a6f34b6baf6678902012093007788a64b2db6b5c549"
+image = "ghcr.io/omacom/omarchy-local-ai/basalt-ada-cuda-x86@sha256:7db3136946d50f96bdc3b3afd48fed6a4d0fc8ae7f6ffe7c87d44d5920c98ab8"
 tier = "third-party"
-review = "reviews/basalt-ada-cuda-x86-32fe3680efb1.toml"
+review = "reviews/basalt-ada-cuda-x86-7db3136946d5.toml"
 port = 8080
 command = ["basalt-serve", "--host", "0.0.0.0", "--port", "8080"]
 health = { probe = ["basalt-ready"] }
