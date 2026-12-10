@@ -3,12 +3,12 @@
 # executable and the driver's libcuda arrives through CDI, so the image holds no CUDA toolkit or PyTorch;
 # it adds cuBLASLt for --vision and libjpeg-turbo and libwebp for JPEG and WebP pictures.
 # Configured by `tensorfold-native serve` arguments, with the model directory bare and the key in
-# TENSORFOLD_API_KEY. The image sets TENSORFOLD_MEMORY_RESERVE_GIB=9 (12.2 by default), which gives the
-# difference to the prompt cache, and TF_FLASHNEXT_CHUNK_SOLO=3072, which only Flash Next reads.
+# TENSORFOLD_API_KEY. The image sets TENSORFOLD_MEMORY_RESERVE_GIB=9 (12.2 by default), which every
+# measurement was taken with, and TF_FLASHNEXT_CHUNK_SOLO=3072, which only Flash Next reads.
 # Published by Omacom from images/tensorfold.
-image = "localhost/tensorfold@sha256:4e52c444dd83a666ea5af55988dd6cb3544c38051f533cca65af238f5fc415f1"
+image = "ghcr.io/omacom/omarchy-local-ai/tensorfold@sha256:3212a59a4149d5141b6c3abb064ce373532ee19795c9a5f5a60793706d41ae4d"
 tier = "third-party"
-review = "reviews/tensorfold-4e52c444dd83.toml"
+review = "reviews/tensorfold-3212a59a4149.toml"
 port = 8888
 # --spill-gib 0: since 1.4.0 serve saves conversations to $HOME/.cache, the tmpfs /tmp here, so up to
 # 32 GiB of "disk" is RAM (ashhart/TensorFold#7447).
