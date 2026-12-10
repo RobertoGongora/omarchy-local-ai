@@ -20,10 +20,10 @@ files = ["*.safetensors", "*.json", "*.jinja"]
 dest = "model"
 model = "."
 
-# The engine loads 95.3 GiB of weights, keeps its 6.5 GiB reserve free, and gives the rest to one shared FP8 KV pool
-# of whole windows and a 1 GiB prompt cache; it refuses to start without room for one window, which takes about
-# 110 GiB free. Measured on a Spark running the Omarchy desktop, which left 117 GiB free: a 6.2 GiB pool, four 256K
-# windows, 107.5 GiB in use at load and 9.1 GiB free at the lowest. Headless Sparks get a larger pool.
+# The engine loads 95.3 GiB of weights, keeps its 6.5 GiB reserve free, and sizes one shared FP8 KV pool for the four
+# streams' 256K windows (6.2 GiB of pages) beside a 1 GiB prompt cache, so a headless Spark gets the same pool.
+# Measured on a Spark running the Omarchy desktop, which left 117 GiB free: 107.5 GiB in use at load and 9.1 GiB
+# free at the lowest, so the model held about 108.
 [[variant]]
 ctx = 262144
 peak_ram_gib = 110
