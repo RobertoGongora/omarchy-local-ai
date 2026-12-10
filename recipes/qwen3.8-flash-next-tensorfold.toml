@@ -24,7 +24,8 @@ dest = "target"
 model = "."
 
 # Measured on a DGX Spark through HumanEval and ten 64K- and 200K-token needle prompts: 73 GiB at
-# load, about 88 GiB at peak once the prompt cache holds a long conversation.
+# load, about 88 GiB at peak once the prompt cache holds a long conversation. The peaks come from the
+# locally built image of the same commit; the published one loads the same 71 GiB model and benches alike.
 [[variant]]
 ctx = 262144
 peak_ram_gib = 89
